@@ -194,7 +194,6 @@ export default function App() {
                 <tr key={nurse.id}>
                   <td className="sticky-col nurse-info">
                     <strong>{nurse.name}</strong>
-                    <span className="contract-badge">{nurse.contract}</span>
                   </td>
 
                   {nurse.schedule.map((shift, dayIndex) => {
