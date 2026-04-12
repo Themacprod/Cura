@@ -2,52 +2,59 @@ import React, { useState } from 'react';
 import { DndContext, useDraggable, useDroppable } from '@dnd-kit/core';
 import './App.css';
 
-// --- 1. Sub-Components for Drag & Drop ---
+// --- 1. Shift Dictionary (Minutes) & Time Helpers ---
+const shiftDictionary = {
+  "URG8": 330, "URG9": 330, "ART8": 450, "BBMAT": 450, "CS8": 450, "CS8*": 450,
+  "JSDN": 720, "JSDC*": 732, "NSDN": 720, "NSDC*": 732, "GHR": 480, "CCS": 570,
+  "CADG": 702, "POSTN": 450, "GYN830": 450, "ETP": 450, "RECHO": 450, "ORTH": 450,
+  "R.H.": 0, "R.C.": 0, "Rtp": 0, "RCS": 0, "A": 0, "F.C.": 0
+};
 
-// The Shift Badge that can be picked up
+// Extracted from your legend - used for the modal grid
+const availableShifts = Object.keys(shiftDictionary);
+
+const balanceToMinutes = (balanceStr) => {
+  const isNegative = balanceStr.startsWith('-');
+  const cleanStr = balanceStr.replace('+', '').replace('-', '');
+  const [hours, minutes] = cleanStr.split('h').map(Number);
+  return isNegative ? -((hours * 60) + (minutes || 0)) : ((hours * 60) + (minutes || 0));
+};
+
+const minutesToBalance = (totalMins) => {
+  const isNegative = totalMins < 0;
+  const absMins = Math.abs(totalMins);
+  const hours = Math.floor(absMins / 60);
+  const minutes = absMins % 60;
+  return `${isNegative ? '-' : '+'}${hours}h${minutes.toString().padStart(2, '0')}`;
+};
+
+// --- 2. Sub-Components for Drag & Drop ---
 function DraggableShift({ id, shiftCode, shiftStyle }) {
   const { attributes, listeners, setNodeRef, transform } = useDraggable({ id });
-  
-  // Applies movement styling when dragged
   const style = transform ? {
     transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-    zIndex: 50, // Ensures it floats above the table
-    cursor: 'grabbing'
+    zIndex: 50, cursor: 'grabbing'
   } : { cursor: 'grab' };
 
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
-      className={`shift-badge ${shiftStyle}`}
-    >
+    <div ref={setNodeRef} style={style} {...listeners} {...attributes} className={`shift-badge ${shiftStyle}`}>
       {shiftCode}
     </div>
   );
 }
 
-// The Table Cell that can receive a dropped shift
-function DroppableCell({ id, children }) {
+function DroppableCell({ id, onClick, children }) {
   const { isOver, setNodeRef } = useDroppable({ id });
-  
-  // Highlight the cell when a shift is dragged over it
-  const style = {
-    backgroundColor: isOver ? '#f0fdf4' : undefined, // Light green highlight
-    transition: 'background-color 0.2s ease'
-  };
+  const style = { backgroundColor: isOver ? '#f0fdf4' : undefined, transition: 'background-color 0.2s ease' };
 
   return (
-    <td ref={setNodeRef} style={style} className="shift-cell">
+    <td ref={setNodeRef} style={style} className="shift-cell" onClick={onClick}>
       {children}
     </td>
   );
 }
 
-
-// --- 2. Main Application ---
-
+// --- 3. Main Application ---
 export default function App() {
   const dates = [
     { day: 'SAM', date: '01/02' }, { day: 'DIM', date: '02/02' },
@@ -56,72 +63,23 @@ export default function App() {
     { day: 'VEN', date: '07/02' },
   ];
 
-  // We use State here so the UI updates when we drop a shift!
   const [nurses, setNurses] = useState([
-    {
-      id: 1,
-      name: 'Villedieu Alice',
-      contract: '100%',
-      balance: '+10h02',
-      schedule: ['R.H.', 'R.H.', 'JSDC*', 'R.C.', 'URG9', 'R.C.', 'R.H.']
-    },
-    {
-      id: 2,
-      name: 'Albert Marion',
-      contract: '80%',
-      balance: '+14h35',
-      schedule: ['JSDC*', 'JSDC*', 'RCS', 'R.H.', 'R.C.', 'R.C.', 'Rtp']
-    }
+    { id: 1, name: 'Villedieu Alice', contract: '100%', balance: '+10h02', schedule: ['R.H.', 'R.H.', 'JSDC*', 'R.C.', 'URG9', 'R.C.', 'R.H.'] },
+    { id: 2, name: 'Albert Marion', contract: '80%', balance: '+14h35', schedule: ['JSDC*', 'JSDC*', 'RCS', 'R.H.', 'R.C.', 'R.C.', 'Rtp'] }
   ]);
 
+  // Tracks which cell's modal is currently open
+  const [editingCell, setEditingCell] = useState(null);
+
   const getShiftStyle = (shiftCode) => {
-    if (!shiftCode) return 'bg-gray-100'; // Empty state
-    if (shiftCode.includes('R.H.') || shiftCode.includes('R.C.') || shiftCode.includes('Rtp')) return 'bg-green-100 text-green-800';
-    if (shiftCode.includes('JSD')) return 'bg-blue-100 text-blue-800';
+    if (!shiftCode) return 'bg-gray-100';
+    if (shiftCode.includes('R.H.') || shiftCode.includes('R.C.') || shiftCode.includes('Rtp') || shiftCode.includes('RCS')) return 'bg-green-100 text-green-800';
+    if (shiftCode.includes('JSD') || shiftCode.includes('NSD')) return 'bg-blue-100 text-blue-800';
     if (shiftCode.includes('URG')) return 'bg-red-100 text-red-800';
-    return 'bg-gray-100 text-gray-800'; // Default
+    return 'bg-gray-100 text-gray-800';
   };
 
-  // 1. The Dictionary: Map shift codes to their duration in MINUTES
-  const shiftDictionary = {
-    "URG8": 330,   // 05h30 = (5 * 60) + 30
-    "URG9": 330,   // 05h30
-    "ART8": 450,   // 07h30
-    "JSDN": 720,   // 12h00
-    "JSDC*": 732,  // 12h12
-    "NSDC*": 732,  // 12h12 (Nuit)
-    "R.H.": 0,     // Repos
-    "R.C.": 0,     // Repos
-    "Rtp": 0,      // Repos
-    "RCS": 0,      // Repos
-    "A": 0,        // Absence?
-  };
-
-  // 2. Helper: Convert string "+10h02" to total minutes (602)
-  const balanceToMinutes = (balanceStr) => {
-    const isNegative = balanceStr.startsWith('-');
-    const cleanStr = balanceStr.replace('+', '').replace('-', '');
-    const [hours, minutes] = cleanStr.split('h').map(Number);
-  
-    const totalMinutes = (hours * 60) + (minutes || 0);
-    return isNegative ? -totalMinutes : totalMinutes;
-  };
-
-  // 3. Helper: Convert total minutes (602) back to "+10h02"
-  const minutesToBalance = (totalMinutes) => {
-    const isNegative = totalMinutes < 0;
-    const absMinutes = Math.abs(totalMinutes);
-  
-    const hours = Math.floor(absMinutes / 60);
-    const minutes = absMinutes % 60;
-  
-    const sign = isNegative ? '-' : '+';
-    const paddedMinutes = minutes.toString().padStart(2, '0');
-  
-    return `${sign}${hours}h${paddedMinutes}`;
-  };
-
-  // --- 3. The Logic: What happens when a shift is dropped ---
+  // Drag and Drop (Swap) Logic
   const handleDragEnd = (event) => {
     const { active, over } = event;
     if (!over) return; 
@@ -130,51 +88,57 @@ export default function App() {
     const [__, toNurseId, toDayIndex] = over.id.split('-');
 
     if (fromDayIndex !== toDayIndex) {
-        alert("Pour l'instant, vous ne pouvez échanger des postes que sur le même jour.");
+        alert("Échange permis uniquement sur le même jour.");
         return;
     }
 
-    setNurses((prevNurses) => {
-      const newNurses = JSON.parse(JSON.stringify(prevNurses));
+    setNurses((prev) => {
+      const newNurses = JSON.parse(JSON.stringify(prev));
+      const nA = newNurses.findIndex(n => n.id === parseInt(fromNurseId));
+      const nB = newNurses.findIndex(n => n.id === parseInt(toNurseId));
 
-      const nurseAIndex = newNurses.findIndex(n => n.id === parseInt(fromNurseId));
-      const nurseBIndex = newNurses.findIndex(n => n.id === parseInt(toNurseId));
+      const shiftA = newNurses[nA].schedule[fromDayIndex];
+      const shiftB = newNurses[nB].schedule[toDayIndex];
 
-      // 1. Identify the shifts being swapped
-      const shiftA = newNurses[nurseAIndex].schedule[fromDayIndex];
-      const shiftB = newNurses[nurseBIndex].schedule[toDayIndex];
+      const netChangeA = (shiftDictionary[shiftB] || 0) - (shiftDictionary[shiftA] || 0); 
+      const netChangeB = (shiftDictionary[shiftA] || 0) - (shiftDictionary[shiftB] || 0);
 
-      // 2. Lookup their durations in minutes (default to 0 if not found)
-      const durationA = shiftDictionary[shiftA] || 0;
-      const durationB = shiftDictionary[shiftB] || 0;
+      newNurses[nA].balance = minutesToBalance(balanceToMinutes(newNurses[nA].balance) + netChangeA);
+      newNurses[nB].balance = minutesToBalance(balanceToMinutes(newNurses[nB].balance) + netChangeB);
 
-      // 3. Calculate the NET impact for each nurse
-      // Nurse A gives away Shift A, but receives Shift B
-      const netChangeNurseA = durationB - durationA; 
-      // Nurse B gives away Shift B, but receives Shift A
-      const netChangeNurseB = durationA - durationB;
-
-      // 4. Update the balances
-      const currentMinsA = balanceToMinutes(newNurses[nurseAIndex].balance);
-      const currentMinsB = balanceToMinutes(newNurses[nurseBIndex].balance);
-
-      newNurses[nurseAIndex].balance = minutesToBalance(currentMinsA + netChangeNurseA);
-      newNurses[nurseBIndex].balance = minutesToBalance(currentMinsB + netChangeNurseB);
-
-      // 5. Swap the shifts in the schedule array
-      newNurses[nurseAIndex].schedule[fromDayIndex] = shiftB;
-      newNurses[nurseBIndex].schedule[toDayIndex] = shiftA;
+      newNurses[nA].schedule[fromDayIndex] = shiftB;
+      newNurses[nB].schedule[toDayIndex] = shiftA;
 
       return newNurses;
     });
   };
 
+  // Changing a shift manually via the Modal
+  const handleShiftSelect = (nurseId, dayIndex, newShiftCode) => {
+    setNurses((prev) => {
+      const newNurses = JSON.parse(JSON.stringify(prev));
+      const nIndex = newNurses.findIndex(n => n.id === nurseId);
+      
+      const oldShiftCode = newNurses[nIndex].schedule[dayIndex];
+      const durationOld = shiftDictionary[oldShiftCode] || 0;
+      const durationNew = shiftDictionary[newShiftCode] || 0;
+      
+      const netChange = durationNew - durationOld;
+      
+      newNurses[nIndex].balance = minutesToBalance(balanceToMinutes(newNurses[nIndex].balance) + netChange);
+      newNurses[nIndex].schedule[dayIndex] = newShiftCode;
+
+      return newNurses;
+    });
+    
+    setEditingCell(null);
+  };
+
   return (
     <div className="app-container">
-      <h1>Planning des Sages-Femmes (Interactif)</h1>
+      <h1>Planning des Sages-Femmes</h1>
+      
       <div className="table-wrapper">
-        
-        {/* Wrap the table in DndContext */}
         <DndContext onDragEnd={handleDragEnd}>
           <table className="planning-table">
             <thead>
@@ -194,22 +158,24 @@ export default function App() {
                 <tr key={nurse.id}>
                   <td className="sticky-col nurse-info">
                     <strong>{nurse.name}</strong>
+                    <span className="contract-badge">{nurse.contract}</span>
                   </td>
 
                   {nurse.schedule.map((shift, dayIndex) => {
-                    // Create unique IDs for Drag and Drop tracking
                     const cellId = `cell-${nurse.id}-${dayIndex}`;
                     const shiftId = `shift-${nurse.id}-${dayIndex}`;
 
                     return (
-                      <DroppableCell key={cellId} id={cellId}>
+                      <DroppableCell 
+                        key={cellId} 
+                        id={cellId} 
+                        onClick={() => setEditingCell({ nurseId: nurse.id, dayIndex })}
+                      >
                         {shift && shift.trim() !== "" ? (
-                          <DraggableShift 
-                            id={shiftId} 
-                            shiftCode={shift} 
-                            shiftStyle={getShiftStyle(shift)} 
-                          />
-                        ) : null}
+                          <DraggableShift id={shiftId} shiftCode={shift} shiftStyle={getShiftStyle(shift)} />
+                        ) : (
+                          <div className="text-gray-300 text-xs">+</div>
+                        )}
                       </DroppableCell>
                     );
                   })}
@@ -224,8 +190,40 @@ export default function App() {
             </tbody>
           </table>
         </DndContext>
-        
       </div>
+
+      {/* --- The Blurred Modal Menu --- */}
+      {editingCell && (
+        <div className="modal-overlay" onClick={() => setEditingCell(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            
+            <div className="modal-header">
+              <h2>Choisir un poste</h2>
+              <button className="close-btn" onClick={() => setEditingCell(null)}>&times;</button>
+            </div>
+            
+            <div className="shift-grid">
+              <div 
+                className="shift-option text-red-600 bg-red-50 border-red-200"
+                onClick={() => handleShiftSelect(editingCell.nurseId, editingCell.dayIndex, "")}
+              >
+                Effacer (Vide)
+              </div>
+
+              {availableShifts.map(option => (
+                <div 
+                  key={option} 
+                  className={`shift-option ${getShiftStyle(option)}`} 
+                  onClick={() => handleShiftSelect(editingCell.nurseId, editingCell.dayIndex, option)}
+                >
+                  {option}
+                </div>
+              ))}
+            </div>
+
+          </div>
+        </div>
+      )}
     </div>
   );
 }

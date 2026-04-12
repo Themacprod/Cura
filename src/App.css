@@ -113,3 +113,82 @@ th, td {
 }
 .balance-positive { color: #16a34a; }
 .balance-negative { color: #dc2626; }
+
+/* Add relative positioning to cells so the menu anchors correctly */
+.shift-cell {
+  position: relative;
+  cursor: pointer; /* Makes it clear the cell is clickable */
+}
+
+/* --- The Blurred Overlay --- */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 23, 42, 0.3); /* Dark semi-transparent */
+  backdrop-filter: blur(5px); /* This creates the blur effect! */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000; /* Forces it above the entire app */
+}
+
+/* --- The Menu Box --- */
+.modal-content {
+  background-color: white;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  width: 90%;
+  max-width: 500px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 12px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #0f172a;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  cursor: pointer;
+  color: #64748b;
+}
+
+/* --- The Shift Buttons Grid --- */
+.shift-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 10px;
+}
+
+.shift-option {
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.15s ease;
+}
+
+.shift-option:hover {
+  transform: scale(1.05);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
