@@ -1,60 +1,14 @@
 import React, { useState } from 'react';
-import { DndContext, useDraggable, useDroppable } from '@dnd-kit/core';
-import './App.css';
+import { DndContext } from '@dnd-kit/core';
 
-// --- 1. Shift Dictionary (Minutes) & Time Helpers ---
-const shiftDictionary = {
-  "URG8": 330, "URG9": 330, "ART8": 450, "BBMAT": 450, "CS8": 450, "CS8*": 450,
-  "JSDN": 720, "JSDC*": 732, "NSDN": 720, "NSDC*": 732, "GHR": 480, "CCS": 570,
-  "CADG": 702, "POSTN": 450, "GYN830": 450, "ETP": 450, "RECHO": 450, "ORTH": 450,
-  "R.H.": 0, "R.C.": 0, "Rtp": 0, "RCS": 0, "A": 0, "F.C.": 0
-};
+// Import our new components and utilities
+import DraggableShift from './components/DraggableShift';
+import DroppableCell from './components/DroppableCell';
+import ShiftModal from './components/ShiftModal';
+import { shiftDictionary, balanceToMinutes, minutesToBalance, getShiftStyle } from './utils/timeHelpers';
 
-// Extracted from your legend - used for the modal grid
-const availableShifts = Object.keys(shiftDictionary);
+import './App.css'; // Keep your styles here
 
-const balanceToMinutes = (balanceStr) => {
-  const isNegative = balanceStr.startsWith('-');
-  const cleanStr = balanceStr.replace('+', '').replace('-', '');
-  const [hours, minutes] = cleanStr.split('h').map(Number);
-  return isNegative ? -((hours * 60) + (minutes || 0)) : ((hours * 60) + (minutes || 0));
-};
-
-const minutesToBalance = (totalMins) => {
-  const isNegative = totalMins < 0;
-  const absMins = Math.abs(totalMins);
-  const hours = Math.floor(absMins / 60);
-  const minutes = absMins % 60;
-  return `${isNegative ? '-' : '+'}${hours}h${minutes.toString().padStart(2, '0')}`;
-};
-
-// --- 2. Sub-Components for Drag & Drop ---
-function DraggableShift({ id, shiftCode, shiftStyle }) {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({ id });
-  const style = transform ? {
-    transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-    zIndex: 50, cursor: 'grabbing'
-  } : { cursor: 'grab' };
-
-  return (
-    <div ref={setNodeRef} style={style} {...listeners} {...attributes} className={`shift-badge ${shiftStyle}`}>
-      {shiftCode}
-    </div>
-  );
-}
-
-function DroppableCell({ id, onClick, children }) {
-  const { isOver, setNodeRef } = useDroppable({ id });
-  const style = { backgroundColor: isOver ? '#f0fdf4' : undefined, transition: 'background-color 0.2s ease' };
-
-  return (
-    <td ref={setNodeRef} style={style} className="shift-cell" onClick={onClick}>
-      {children}
-    </td>
-  );
-}
-
-// --- 3. Main Application ---
 export default function App() {
   const dates = [
     { day: 'SAM', date: '01/02' }, { day: 'DIM', date: '02/02' },
@@ -68,18 +22,8 @@ export default function App() {
     { id: 2, name: 'Albert Marion', contract: '80%', balance: '+14h35', schedule: ['JSDC*', 'JSDC*', 'RCS', 'R.H.', 'R.C.', 'R.C.', 'Rtp'] }
   ]);
 
-  // Tracks which cell's modal is currently open
   const [editingCell, setEditingCell] = useState(null);
 
-  const getShiftStyle = (shiftCode) => {
-    if (!shiftCode) return 'bg-gray-100';
-    if (shiftCode.includes('R.H.') || shiftCode.includes('R.C.') || shiftCode.includes('Rtp') || shiftCode.includes('RCS')) return 'bg-green-100 text-green-800';
-    if (shiftCode.includes('JSD') || shiftCode.includes('NSD')) return 'bg-blue-100 text-blue-800';
-    if (shiftCode.includes('URG')) return 'bg-red-100 text-red-800';
-    return 'bg-gray-100 text-gray-800';
-  };
-
-  // Drag and Drop (Swap) Logic
   const handleDragEnd = (event) => {
     const { active, over } = event;
     if (!over) return; 
@@ -113,7 +57,6 @@ export default function App() {
     });
   };
 
-  // Changing a shift manually via the Modal
   const handleShiftSelect = (nurseId, dayIndex, newShiftCode) => {
     setNurses((prev) => {
       const newNurses = JSON.parse(JSON.stringify(prev));
@@ -192,38 +135,13 @@ export default function App() {
         </DndContext>
       </div>
 
-      {/* --- The Blurred Modal Menu --- */}
-      {editingCell && (
-        <div className="modal-overlay" onClick={() => setEditingCell(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            
-            <div className="modal-header">
-              <h2>Choisir un poste</h2>
-              <button className="close-btn" onClick={() => setEditingCell(null)}>&times;</button>
-            </div>
-            
-            <div className="shift-grid">
-              <div 
-                className="shift-option text-red-600 bg-red-50 border-red-200"
-                onClick={() => handleShiftSelect(editingCell.nurseId, editingCell.dayIndex, "")}
-              >
-                Effacer (Vide)
-              </div>
+      {/* The clean imported Modal component */}
+      <ShiftModal 
+        editingCell={editingCell} 
+        onClose={() => setEditingCell(null)} 
+        onSelect={handleShiftSelect} 
+      />
 
-              {availableShifts.map(option => (
-                <div 
-                  key={option} 
-                  className={`shift-option ${getShiftStyle(option)}`} 
-                  onClick={() => handleShiftSelect(editingCell.nurseId, editingCell.dayIndex, option)}
-                >
-                  {option}
-                </div>
-              ))}
-            </div>
-
-          </div>
-        </div>
-      )}
     </div>
   );
 }
